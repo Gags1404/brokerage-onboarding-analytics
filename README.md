@@ -1,4 +1,4 @@
-[![dbt CI](https://github.com/Gags1404/brokerage-onboarding-analytics/actions/workflows/dbt_ci.yml/badge.svg)](https://github.com/Gags1404/brokerage-onboarding-analytics/actions/workflows/dbt_ci.yml)
+[![dbt CI](https://github.com/Gags1404/brokerage-onboarding-analytics/actions/workflows/dbt_ci.yml/badge.svg?branch=main)](https://github.com/Gags1404/brokerage-onboarding-analytics/actions/workflows/dbt_ci.yml)
 
 # Brokerage Client Onboarding Funnel & Cohort Retention Analytics
 
