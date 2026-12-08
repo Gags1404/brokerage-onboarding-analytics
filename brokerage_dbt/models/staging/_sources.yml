@@ -1,0 +1,14 @@
+version: 2
+
+sources:
+  - name: raw_brokerage
+    description: "Simulated 10,000-user multi-country brokerage onboarding database (SQLite)."
+    database: raw_sqlite
+    schema: main
+    tables:
+      - name: users
+        description: "One row per registered user with signup timestamp, country, channel, and device."
+      - name: onboarding_events
+        description: "Onboarding event log tracking funnel stages and KYC failure reasons."
+      - name: transactions
+        description: "User funding and transaction ledger in EUR."

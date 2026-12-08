@@ -1,0 +1,9 @@
+# Virtual environment
+.venv/
+logs/   
+# dbt Core & DuckDB local artifacts
+brokerage_dbt/target/
+brokerage_dbt/logs/
+brokerage_dbt/dbt_packages/
+brokerage_dbt/*.duckdb
+brokerage_dbt/*.duckdb.wal**/.user.yml 

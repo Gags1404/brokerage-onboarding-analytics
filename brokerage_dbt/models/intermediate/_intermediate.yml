@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: int_user_onboarding_funnel
+    description: "Pivots raw onboarding events into user-level stage timestamps, KYC failure counts, and stage durations."
+
+unit_tests:
+  - name: test_multi_attempt_kyc_recovery_and_durations
+    description: "Verifies first failure reason selection, multi-failure count, and day-duration math."
+    model: int_user_onboarding_funnel
+    given:
+      - input: ref('stg_onboarding_events')
+        rows:
+          - {event_id: 1, user_id: 'u_recover', event_name: 'signup',        event_at: '2025-01-01 10:00:00', failure_reason: null}
+          - {event_id: 2, user_id: 'u_recover', event_name: 'kyc_started',   event_at: '2025-01-01 10:00:00', failure_reason: null}
+          - {event_id: 3, user_id: 'u_recover', event_name: 'kyc_failed',    event_at: '2025-01-01 10:05:00', failure_reason: 'camera_timeout'}
+          - {event_id: 4, user_id: 'u_recover', event_name: 'kyc_failed',    event_at: '2025-01-01 10:15:00', failure_reason: 'document_blur'}
+          - {event_id: 5, user_id: 'u_recover', event_name: 'kyc_approved',  event_at: '2025-01-02 10:00:00', failure_reason: null}
+          - {event_id: 6, user_id: 'u_recover', event_name: 'first_deposit', event_at: '2025-01-04 10:00:00', failure_reason: null}
+          - {event_id: 7, user_id: 'u_clean',   event_name: 'signup',        event_at: '2025-01-01 12:00:00', failure_reason: null}
+          - {event_id: 8, user_id: 'u_clean',   event_name: 'kyc_started',   event_at: '2025-01-01 12:00:00', failure_reason: null}
+          - {event_id: 9, user_id: 'u_clean',   event_name: 'kyc_approved',  event_at: '2025-01-01 12:00:00', failure_reason: null}
+    expect:
+      rows:
+        - {user_id: 'u_recover', kyc_failed_attempts: 2, first_kyc_failure_reason: 'camera_timeout', days_to_kyc_approval: 1.0, days_kyc_to_deposit: 2.0, days_signup_to_deposit: 3.0}
+        - {user_id: 'u_clean',   kyc_failed_attempts: 0, first_kyc_failure_reason: null,             days_to_kyc_approval: 0.0, days_kyc_to_deposit: null, days_signup_to_deposit: null}

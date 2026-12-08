@@ -1,0 +1,85 @@
+version: 2
+
+models:
+  - name: dim_users
+    description: "One row per registered brokerage user with standardized geo, channel, and device attributes."
+    columns:
+      - name: user_id
+        data_tests:
+          - unique
+          - not_null
+      - name: country_code
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['NL', 'DE', 'BE', 'CZ']
+      - name: acquisition_channel
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['paid search', 'organic search', 'paid social', 'referral']
+      - name: device_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['mobile web', 'mobile app', 'desktop']
+
+  - name: fct_onboarding_funnel
+    description: "User-level onboarding funnel fact table with stage flags, KYC failure recovery, and stage durations."
+    columns:
+      - name: user_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_users')
+                field: user_id
+      - name: first_kyc_failure_reason
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['address_mismatch', 'document_blur', 'camera_timeout']
+
+  - name: fct_transactions
+    description: "Incremental transaction ledger enriched with user cohort and channel attributes."
+    columns:
+      - name: transaction_id
+        data_tests:
+          - unique
+          - not_null
+      - name: user_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_users')
+                field: user_id
+      - name: transaction_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['deposit', 'trade']
+
+  - name: mart_cohort_retention
+    description: "Monthly user retention and EUR transaction volume by signup cohort."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - signup_cohort_month
+              - months_since_signup
+
+  - name: mart_channel_device_kpi
+    description: "BI-ready conversion, KYC failure, and time-to-deposit KPIs by country, channel, and device."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - country_code
+              - acquisition_channel
+              - device_type

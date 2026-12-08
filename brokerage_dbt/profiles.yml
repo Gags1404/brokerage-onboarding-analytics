@@ -1,0 +1,28 @@
+brokerage_dbt:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "./brokerage_warehouse.duckdb"
+      schema: main
+      threads: 4
+      extensions:
+        - sqlite
+      attach:
+        - path: "../data/brokerage_analytics.db"
+          alias: raw_sqlite
+          type: sqlite
+          read_only: true
+
+    ci:
+      type: duckdb
+      path: ":memory:"
+      schema: main
+      threads: 2
+      extensions:
+        - sqlite
+      attach:
+        - path: "../data/brokerage_analytics.db"
+          alias: raw_sqlite
+          type: sqlite
+          read_only: true

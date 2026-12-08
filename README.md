@@ -1,6 +1,8 @@
+[![dbt CI](https://github.com/Gags1404/brokerage-onboarding-analytics/actions/workflows/dbt_ci.yml/badge.svg)](https://github.com/Gags1404/brokerage-onboarding-analytics/actions/workflows/dbt_ci.yml)
+
 # Brokerage Client Onboarding Funnel & Cohort Retention Analytics
 
-End-to-end product and onboarding analytics project modeling a multi-country European retail brokerage (`10,000` signups across `NL`, `DE`, `BE`, and `CZ`). Built with **SQL (SQLite)**, **Power BI (DAX)**, and **Python** to diagnose onboarding drop-offs, KYC failure root causes, acquisition channel efficiency, and multi-month trader retention.
+End-to-end product and onboarding analytics project modeling a multi-country European retail brokerage (`10,000` signups across `NL`, `DE`, `BE`, and `CZ`). Built with **dbt Core (DuckDB)**, **SQL (SQLite)**, **Power BI (DAX)**, and **Python** to diagnose onboarding drop-offs, KYC failure root causes, acquisition channel efficiency, and multi-month trader retention.
 
 > **Disclaimer:** This portfolio project uses a simulated 10,000-user brokerage dataset generated via `scripts/generate_data.py` to model realistic FinTech onboarding, KYC verification, funding turnaround, and retention workflows.
 
@@ -40,6 +42,27 @@ Across **10,000 signups**, **3,221 users** funded their accounts (**32.2%** Sign
 
 ---
 
+## Analytics Engineering Layer (dbt Core + DuckDB)
+
+The SQL transformation layer is engineered as a modular **dbt Core** project (`brokerage_dbt/`) reading directly from the raw SQLite database via DuckDB's read-only `sqlite` extension, validated automatically on every push via **GitHub Actions CI**.
+
+![dbt Lineage Graph](screenshots/dbt_lineage_dag.png)
+
+### Modeling Architecture & Materialization Choices
+* **Staging (`view`):** 1:1 raw ingestion (`stg_users`, `stg_onboarding_events`, `stg_transactions`) enforcing explicit data types, `snake_case` naming, and string normalization with zero joins or aggregations.
+* **Intermediate (`view`):** `int_user_onboarding_funnel` isolates complex event pivoting, first-failure attribution (`ROW_NUMBER()`), and stage-duration math.
+* **Marts (`table` & `incremental`):**
+  * `dim_users` & `fct_onboarding_funnel`: BI-ready star-schema tables backing conversion, KYC recovery, and funding-delay reporting.
+  * `fct_transactions`: **Incremental model** (`delete+insert` on `transaction_id`) with a **3-day lookback window** to handle late-arriving settlements without full table rebuilds and `on_schema_change='fail'` for contract safety.
+  * `mart_cohort_retention` & `mart_channel_device_kpi`: Pre-aggregated summary tables for Power BI.
+
+### Automated Data Quality (24 Passing Tests · 33 Total Build Nodes)
+* **20 Schema & Package Tests:** Primary-key uniqueness, non-null guarantees, foreign-key `relationships`, `accepted_values`, and composite grain uniqueness via `dbt_utils`.
+* **3 Singular Business-Rule Assertions:** Enforces strictly positive EUR amounts, zero deposits without prior KYC approval, and retention rates bounded in `[0, 1]`.
+* **1 dbt Unit Test:** Mocked multi-attempt KYC failure and recovery edge case verifying `first_kyc_failure_reason`, failure counts, and duration calculations deterministically.
+
+---
+
 ## Performance Snapshot by Country
 
 | Country | Total Signups | KYC Pass Rate | Signup-to-Fund % | Avg Days to Fund |
@@ -71,6 +94,33 @@ Across **10,000 signups**, **3,221 users** funded their accounts (**32.2%** Sign
 
 ```text
 brokerage-onboarding-analytics/
+├── .github/
+│   └── workflows/
+│       └── dbt_ci.yml
+├── brokerage_dbt/
+│   ├── models/
+│   │   ├── staging/
+│   │   │   ├── _sources.yml
+│   │   │   ├── stg_users.sql
+│   │   │   ├── stg_onboarding_events.sql
+│   │   │   └── stg_transactions.sql
+│   │   ├── intermediate/
+│   │   │   ├── _intermediate.yml
+│   │   │   └── int_user_onboarding_funnel.sql
+│   │   └── marts/
+│   │       ├── _marts.yml
+│   │       ├── dim_users.sql
+│   │       ├── fct_onboarding_funnel.sql
+│   │       ├── fct_transactions.sql
+│   │       ├── mart_cohort_retention.sql
+│   │       └── mart_channel_device_kpi.sql
+│   ├── tests/
+│   │   ├── assert_deposited_users_passed_kyc.sql
+│   │   ├── assert_positive_transaction_amounts.sql
+│   │   └── assert_retention_rate_bounds.sql
+│   ├── dbt_project.yml
+│   ├── packages.yml
+│   └── profiles.yml
 ├── data/
 │   ├── users.csv
 │   ├── onboarding_events.csv
@@ -80,12 +130,14 @@ brokerage-onboarding-analytics/
 │   └── brokerage_dashboard.pbix
 ├── screenshots/
 │   ├── page1_onboarding_funnel.png
-│   └── page2_cohort_retention.png
+│   ├── page2_cohort_retention.png
+│   └── dbt_lineage_dag.png
 ├── scripts/
 │   ├── generate_data.py
 │   └── run_queries.py
 ├── sql/
 │   └── analysis_queries.sql
+├── .gitignore
 └── README.md
 ```
 
@@ -103,3 +155,8 @@ brokerage-onboarding-analytics/
    ```
 3. **Explore the interactive dashboard:**
    Open `powerbi/brokerage_dashboard.pbix` in Power BI Desktop and update the CSV folder path in Power Query if prompted.
+4. **Run the dbt Core transformation and test suite:**
+   ```bash
+   cd brokerage_dbt
+   dbt deps --profiles-dir .
+   dbt build --profiles-dir .
